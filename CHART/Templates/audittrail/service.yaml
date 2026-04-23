@@ -1,0 +1,21 @@
+{{- if .Values.auditTrail.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sparrowx.auditTrail.name" . }}
+  namespace: {{ include "sparrowx.namespace" . }}
+  labels:
+    {{- include "sparrowx.labels" . | nindent 4 }}
+    app: {{ include "sparrowx.auditTrail.name" . }}
+spec:
+  type: {{ .Values.auditTrail.service.type }}
+  ports:
+  {{- range .Values.auditTrail.service.ports }}
+    - name: {{ .name }}
+      port: {{ .port }}
+      targetPort: {{ .targetPort }}
+      protocol: TCP
+  {{- end }}
+  selector:
+    app: {{ include "sparrowx.auditTrail.name" . }}
+{{- end }}

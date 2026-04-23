@@ -1,0 +1,128 @@
+{{- if .Values.auditTrail.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sparrowx.auditTrail.name" . }}
+  namespace: {{ include "sparrowx.namespace" . }}
+  labels:
+    {{- include "sparrowx.labels" . | nindent 4 }}
+    app: {{ include "sparrowx.auditTrail.name" . }}
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: {{ .Values.auditTrail.replicas | default 1 }}
+  selector:
+    matchLabels:
+      app: {{ include "sparrowx.auditTrail.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "sparrowx.auditTrail.name" . }}
+        app.kubernetes.io/name: {{ include "sparrowx.name" . }}
+        app.kubernetes.io/component: audittrail
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/audittrail/configmap.yaml") . | sha256sum }}
+        reloader.stakater.com/auto: "true"
+        {{- if .Values.auditTrail.dapr.enabled }}
+        dapr.io/enabled: "true"
+        dapr.io/app-id: {{ .Values.auditTrail.dapr.appId | quote }}
+        dapr.io/app-port: {{ .Values.auditTrail.dapr.appPort | quote }}
+        dapr.io/app-protocol: {{ .Values.auditTrail.dapr.appProtocol | quote }}
+        dapr.io/dapr-http-port: {{ .Values.auditTrail.dapr.httpPort | quote }}
+        dapr.io/dapr-grpc-port: {{ .Values.auditTrail.dapr.grpcPort | quote }}
+        {{- include "sparrowx.daprSidecarAnnotations" . | nindent 8 }}
+        dapr.io/metrics-port: {{ .Values.auditTrail.dapr.metricsPort | quote }}
+        {{- if .Values.auditTrail.dapr.enableAppHealthCheck }}
+        dapr.io/enable-app-health-checks: "true"
+        dapr.io/app-health-check-path: {{ .Values.auditTrail.dapr.healthCheckPath | quote }}
+        dapr.io/app-health-check-interval: {{ .Values.auditTrail.dapr.healthCheckInterval | quote }}
+        {{- end }}
+        dapr.io/listen-addresses: "0.0.0.0"
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "sparrowx.serviceAccountName" (dict "Values" .Values "Release" .Release "Chart" .Chart "svcName" "auditTrail") }}
+      automountServiceAccountToken: {{ .Values.auditTrail.serviceAccount.automountServiceAccountToken }}
+      securityContext:
+        {{- if .Values.auditTrail.podSecurityContext }}
+        {{- toYaml .Values.auditTrail.podSecurityContext | nindent 8 }}
+        {{- else if .Values.global.podSecurityContext }}
+        {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
+        {{- end }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: {{ include "sparrowx.auditTrail.name" . }}
+                topologyKey: "kubernetes.io/hostname"
+      {{- if .Values.auditTrail.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.auditTrail.nodeSelector | nindent 8 }}
+      {{- else if .Values.global.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.global.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- with concat (.Values.auditTrail.tolerations | default list) (.Values.global.tolerations | default list) }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with concat (.Values.auditTrail.topologySpreadConstraints | default list) (.Values.global.topologySpreadConstraints | default list) }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ include "sparrowx.auditTrail.name" . }}
+        image: "{{ .Values.auditTrail.image.repository }}:{{ .Values.auditTrail.image.tag | default .Values.global.image.tag }}"
+        imagePullPolicy: {{ .Values.auditTrail.image.pullPolicy }}
+        securityContext:
+          {{- if .Values.auditTrail.containerSecurityContext }}
+          {{- toYaml .Values.auditTrail.containerSecurityContext | nindent 10 }}
+          {{- else if .Values.global.containerSecurityContext }}
+          {{- toYaml .Values.global.containerSecurityContext | nindent 10 }}
+          {{- end }}
+        ports:
+        {{- range .Values.auditTrail.service.ports }}
+        - containerPort: {{ .targetPort }}
+          name: {{ .name }}
+        {{- end }}
+        envFrom:
+          - configMapRef:
+              name: {{ include "sparrowx.auditTrail.name" . }}-config
+        {{- with concat (.Values.auditTrail.extraEnvFrom | default list) (.Values.global.extraEnvFrom | default list) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with concat (.Values.auditTrail.extraEnv | default list) (.Values.global.extraEnv | default list) }}
+        env:
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with concat (.Values.auditTrail.extraVolumeMounts | default list) (.Values.global.extraVolumeMounts | default list) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.auditTrail.resources | nindent 10 }}
+        {{- with .Values.auditTrail.livenessProbe }}
+        livenessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.auditTrail.readinessProbe }}
+        readinessProbe:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+        - name: logs
+          mountPath: /app/observability/logs
+
+      restartPolicy: Always
+      {{- with concat (.Values.auditTrail.extraVolumes | default list) (.Values.global.extraVolumes | default list) }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      imagePullSecrets:
+      - name: {{ include "sparrowx.imagePullSecret" . }}
+      volumes:
+      - name: logs
+        emptyDir: {}
+
+{{- end }}

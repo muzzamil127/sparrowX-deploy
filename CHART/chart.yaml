@@ -1,0 +1,29 @@
+apiVersion: v2
+name: sparrowx
+description: >
+  TPS SparrowX is a cloud-native, real-time payment processing platform.
+type: application
+version: 1.0.1
+appVersion: "1.0.0" # TODO: update to actual app version independently of chart version
+home: https://www.tpsworldwide.com
+sources:
+  - https://github.com/tpsworldwide/platform-meta
+maintainers:
+  - name: TPS DevOps
+    email: devops@tpsworldwide.com
+keywords:
+  - sparrowx
+  - payment-platform
+  - real-time-payments
+  - raast
+  - p2p
+  - microservices
+  - dapr
+  - temporal
+  - fintech
+  - tps
+annotations:
+  category: Financial Services
+  licenses: Proprietary
+  artifacthub.io/changes: |
+    - description: Initial unified Helm chart for SparrowX microservices ecosystem
