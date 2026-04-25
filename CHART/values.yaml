@@ -1293,7 +1293,7 @@ routing:
 auditTrail:
   enabled: true
   nameOverride: ""  # generated: <release>-audit-trail
-  replicas: 1
+  replicas: 23
 
   image:
     repository: devopstps/platform-service-audit-trail
